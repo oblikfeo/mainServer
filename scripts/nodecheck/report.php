@@ -34,7 +34,7 @@ $font = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf';
 $bold = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf';
 $W = 1200; $pad = 40; $rowH = 58; $headH = 50; $secH = 70;
 $H = 150 + $headH + count($rows['main']) * $rowH
-    + ($rows['hidden'] ? $secH + $headH + count($rows['hidden']) * $rowH : 0) + 110;
+    + ($rows['hidden'] ? $secH + $headH + count($rows['hidden']) * $rowH : 0) + 80;
 
 $im = imagecreatetruecolor($W, $H);
 $hex = fn (string $h) => imagecolorallocate($im, hexdec(substr($h, 1, 2)), hexdec(substr($h, 3, 2)), hexdec(substr($h, 5, 2)));
@@ -96,7 +96,7 @@ $svcOk = trim($svc) === 'active active active';
 $freeGb = is_numeric($mem) ? str_replace('.', ',', sprintf('%.1f', $mem / 1024)).' ГБ' : '?';
 $y += 50;
 $text($pad, $y, 'Хаб:', 16, 'ink', true);
-$text($pad + 56, $y, "сайт $site · ".($svcOk ? 'Xray, nginx, PHP работают' : "сервисы: $svc")." · диск $disk · свободно $freeGb", 16,
+$text($pad + 64, $y, "сайт $site · ".($svcOk ? 'Xray, nginx, PHP работают' : "сервисы: $svc")." · диск $disk · свободно $freeGb", 16,
     ($site === '200' && $svcOk) ? 'muted' : 'red');
 
 ob_start();
