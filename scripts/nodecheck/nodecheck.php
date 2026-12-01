@@ -1,6 +1,6 @@
 <?php
 // Ежедневная проверка узлов (scripts/nodecheck/daily.sh), шаг 1: собрать тестовый конфиг Xray.
-// Каждый узел подписки «Авто» (wifi, lte, extra) + скрытые (_HIDDEN в .env) получает свой socks-порт 21900+N.
+// Каждый узел подписки «Авто» (wifi, lte, extra) получает свой socks-порт 21900+N.
 // Запуск: из /var/www/vpn-hub под www-data, аргумент — рабочая папка. Только чтение: подписку и .env не меняет.
 require 'vendor/autoload.php';
 $app = require 'bootstrap/app.php';
@@ -15,11 +15,7 @@ foreach (['wifi', 'lte', 'extra'] as $k) {
         $uris[] = [$k.($i + 1), $u];
     }
 }
-foreach (file('.env', FILE_IGNORE_NEW_LINES) as $line) {
-    if (preg_match('/^SUB_AUTO_(WIFI|LTE|EXTRA)_(\d+)_HIDDEN=(.*)$/', $line, $m)) {
-        $uris[] = ['HIDDEN-'.strtolower($m[1]).$m[2], trim($m[3], "'\" ")];
-    }
-}
+// Скрытые узлы (_HIDDEN) в ежедневный отчёт не входят — только то, что сейчас в подписке.
 
 $in = []; $out = []; $rules = []; $names = '';
 foreach ($uris as $n => [$name, $u]) {

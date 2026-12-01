@@ -11,14 +11,54 @@ use Illuminate\Support\Facades\Log;
 $dir = rtrim($argv[1] ?? '', '/');
 $savePng = (string) ($argv[2] ?? '');
 
+// Подпись сервера: «Оператор (страна)» — по выходному IP (у анти-глушилок это exit-сервер за CDN).
+// Оператор — по номеру AS (понятные имена ниже, иначе название из геобазы), страна — по геобазе ipinfo,
+// то есть так, как сервер видят сайты.
+$operators = [
+    203380 => 'AlphaVPS', 215439 => 'Play2Go', 63473 => 'HostHatch', 57043 => 'Hostkey',
+    200350 => 'Яндекс Облако', 24940 => 'Hetzner', 16276 => 'OVH', 14061 => 'DigitalOcean',
+    20473 => 'Vultr', 51167 => 'Contabo', 9009 => 'M247', 62240 => 'Clouvider', 60068 => 'Datacamp',
+];
+$countries = [
+    'BG' => 'Болгария', 'FI' => 'Финляндия', 'SE' => 'Швеция', 'NL' => 'Нидерланды', 'US' => 'США',
+    'DE' => 'Германия', 'RU' => 'Россия', 'MD' => 'Молдова', 'KZ' => 'Казахстан', 'IT' => 'Италия',
+    'FR' => 'Франция', 'GB' => 'Великобритания', 'PL' => 'Польша', 'LV' => 'Латвия', 'LT' => 'Литва',
+    'EE' => 'Эстония', 'TR' => 'Турция', 'AE' => 'ОАЭ', 'CH' => 'Швейцария', 'AT' => 'Австрия',
+    'CZ' => 'Чехия', 'RO' => 'Румыния', 'RS' => 'Сербия', 'AM' => 'Армения', 'GE' => 'Грузия',
+    'ES' => 'Испания', 'HK' => 'Гонконг', 'SG' => 'Сингапур', 'JP' => 'Япония', 'CA' => 'Канада',
+    'NO' => 'Норвегия', 'DK' => 'Дания', 'IE' => 'Ирландия', 'BE' => 'Бельгия', 'PT' => 'Португалия',
+];
+$label = function (string $ip, string $host) use ($operators, $countries): string {
+    static $cache = [];
+    $addr = $ip !== '' ? $ip : (filter_var($host, FILTER_VALIDATE_IP) ? $host : (string) gethostbyname($host));
+    if (! filter_var($addr, FILTER_VALIDATE_IP)) {
+        return $host;
+    }
+    if (! isset($cache[$addr])) {
+        try {
+            $cache[$addr] = (array) Http::timeout(8)->get("https://ipinfo.io/$addr/json")->json();
+        } catch (Throwable) {
+            $cache[$addr] = [];
+        }
+    }
+    $info = $cache[$addr];
+    $org = (string) ($info['org'] ?? '');
+    $asn = preg_match('/^AS(\d+)\s*(.*)$/', $org, $m) ? (int) $m[1] : 0;
+    $op = $operators[$asn] ?? trim(preg_replace('/[,.]?\s*(Ltd|LLC|Limited|Inc|GmbH|B\.V|S\.?R\.?L|LTD|LIMITED|INC)\.?$/i', '', $m[2] ?? $org));
+    $cc = strtoupper((string) ($info['country'] ?? ''));
+    $country = $countries[$cc] ?? $cc;
+
+    return $op !== '' ? ($country !== '' ? "$op ($country)" : $op) : $addr;
+};
+
 $rows = ['main' => [], 'hidden' => []];
 foreach (file("$dir/results.tsv", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
     [$name, $title, $hp, $tcp, $loss, $ip, $mbit, $ytc, $ytt] = array_pad(explode("\t", $line), 9, '');
-    $title = trim(preg_replace('/[\x{1F000}-\x{1FFFF}\x{2600}-\x{27BF}\x{FE0F}\x{200D}]/u', '', $title));
     $ok = $ip !== '';
     $slow = $ok && ((is_numeric($mbit) && (int) $mbit < 10) || $ytc !== '200' || (float) $ytt > 3);
     $rows[str_starts_with($name, 'HIDDEN-') ? 'hidden' : 'main'][] = [
-        'title' => $title !== '' ? $title : $name,
+        'title' => $label($ip, explode(':', $hp)[0]),
+        'cdn' => str_starts_with($name, 'lte'),
         'host' => explode(':', $hp)[0],
         'ok' => $ok,
         'slow' => $slow,
@@ -50,7 +90,7 @@ $text = function (int $x, int $y, string $s, float $size = 17, string $col = 'in
 
 $alive = count(array_filter($rows['main'], fn ($r) => $r['ok']));
 $total = count($rows['main']);
-$text($pad, 66, 'Узлы подписки', 28, 'ink', true);
+$text($pad, 66, 'Серверы в подписке', 28, 'ink', true);
 $text($pad, 108, now('Asia/Omsk')->format('d.m.Y H:i').' (Омск) · проверка из РФ', 16, 'muted');
 $sum = "Работают $alive из $total";
 $box = imagettfbbox(20, 0, $bold, $sum);
@@ -60,7 +100,7 @@ $cols = [$pad + 44, 470, 830, 1030]; // Узел | IP | Скорость | YouTu
 $y = 140;
 $table = function (array $list) use (&$y, $im, $c, $W, $pad, $rowH, $headH, $cols, $text) {
     imagefilledrectangle($im, $pad, $y, $W - $pad, $y + $headH, $c['head']);
-    foreach (['Узел', 'IP', 'Скорость', 'YouTube'] as $i => $h) {
+    foreach (['Сервер', 'IP', 'Скорость', 'YouTube'] as $i => $h) {
         $text($cols[$i], $y + 33, $h, 15, 'muted', true);
     }
     $y += $headH;
@@ -72,6 +112,10 @@ $table = function (array $list) use (&$y, $im, $c, $W, $pad, $rowH, $headH, $col
         imagefilledellipse($im, $pad + 20, $y + $rowH / 2, 16, 16, $c[$dot]);
         $mid = $y + 37;
         $text($cols[0], $mid, $r['title'], 17, 'ink', true);
+        if ($r['cdn']) {
+            $bb = imagettfbbox(17, 0, '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', $r['title']);
+            $text($cols[0] + ($bb[2] - $bb[0]) + 10, $mid, 'через CDN', 13, 'muted');
+        }
         if ($r['ok']) {
             $text($cols[1], $mid, $r['ip'], 17);
         } else {
