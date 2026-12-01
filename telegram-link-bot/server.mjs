@@ -1884,6 +1884,35 @@ app.post('/internal/support/web', async (req, res) => {
   }
 });
 
+// Картинка в группу техсапа (ежедневный отчёт по узлам с хаба: scripts/nodecheck/daily.sh).
+// Хаб сам до api.telegram.org не достаёт (РФ), поэтому шлёт PNG сюда в base64.
+app.post('/internal/group/photo', async (req, res) => {
+  const auth = (req.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
+  if (!incomingSecret || auth !== incomingSecret) {
+    return res.status(403).json({ ok: false });
+  }
+  if (!supportGroupId) {
+    return res.status(503).json({ ok: false, error: 'no_support_group' });
+  }
+  const b64 = String(req.body?.photo_base64 ?? '');
+  const caption = String(req.body?.caption ?? '').slice(0, 1024);
+  const buf = Buffer.from(b64, 'base64');
+  if (buf.length < 100) {
+    return res.status(400).json({ ok: false, error: 'bad_request' });
+  }
+  try {
+    const sent = await bot.telegram.sendPhoto(
+      supportGroupId,
+      { source: buf, filename: String(req.body?.filename ?? 'report.png') },
+      caption ? { caption } : {},
+    );
+    return res.json({ ok: true, message_id: sent.message_id });
+  } catch (e) {
+    console.error('group/photo', e?.response ?? e);
+    return res.status(502).json({ ok: false, error: 'send_failed' });
+  }
+});
+
 const useWebhook = webhookBase.length > 0;
 
 if (useWebhook) {
