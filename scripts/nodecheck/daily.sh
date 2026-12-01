@@ -5,6 +5,9 @@
 # Только чтение: подписку и .env не меняет. Проверка идёт из РФ (хаб в Яндекс-облаке) — путь клиента.
 # Через каждый узел: выходной IP, скорость (10 МБ с Cloudflare), YouTube; до узла — TCP и пинг.
 set -u
+# одна проверка за раз (крон 09:00 и «/адай» из группы — scripts/nodecheck/on-request.sh)
+exec 9>/tmp/nodecheck.lock
+flock -n 9 || { echo "проверка уже идёт"; exit 0; }
 HUB=/var/www/vpn-hub
 S=$HUB/scripts/nodecheck
 W=$(mktemp -d /tmp/nodedaily.XXXXXX)

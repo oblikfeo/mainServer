@@ -110,6 +110,35 @@ bot.catch((err, ctx) => {
   console.error('telegraf handler error', err?.message ?? err, ctx?.updateType);
 });
 
+// «/адай» в группе техсапа — проверка узлов по запросу. Хаб ставит метку, крон за минуту запускает
+// scripts/nodecheck/daily.sh, через 3–4 мин в группу приходит PNG-табличка. В ответ — только реакция, без текста:
+// 👍 запущено, 👌 проверка уже идёт, 👎 хаб не ответил.
+bot.hears(/^\/адай(@\w+)?\s*$/iu, async (ctx, next) => {
+  if (!supportGroupId || ctx.chat?.id !== supportGroupId) {
+    return next();
+  }
+  let emoji = '👎';
+  try {
+    const r = await apiFetch('/internal/telegram/bot/nodecheck', {
+      method: 'POST',
+      body: JSON.stringify({ telegram_user_id: ctx.from?.id ?? null }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.ok) {
+      emoji = j.already ? '👌' : '👍';
+    }
+  } catch (e) {
+    console.error('nodecheck request', e);
+  }
+  await bot.telegram
+    .callApi('setMessageReaction', {
+      chat_id: ctx.chat.id,
+      message_id: ctx.message.message_id,
+      reaction: [{ type: 'emoji', emoji }],
+    })
+    .catch(() => {});
+});
+
 async function tryMarkBlocked(telegramUserId) {
   await apiFetch('/internal/telegram/bot/mark-blocked', {
     method: 'POST',

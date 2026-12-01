@@ -29,6 +29,10 @@ Route::middleware(['telegram.link.internal', 'throttle:120,1'])
     ->post('/internal/telegram/bot/status', [TelegramBotStatusController::class, 'show'])
     ->name('api.telegram.bot.status');
 
+Route::middleware(['telegram.link.internal', 'throttle:10,1'])
+    ->post('/internal/telegram/bot/nodecheck', [\App\Http\Controllers\Api\TelegramBotNodecheckController::class, 'request'])
+    ->name('api.telegram.bot.nodecheck');
+
 Route::middleware(['telegram.link.internal', 'throttle:120,1'])
     ->post('/internal/telegram/start/utm', [TelegramStartUtmController::class, 'store'])
     ->name('api.telegram.start.utm');
