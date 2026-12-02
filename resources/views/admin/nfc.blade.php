@@ -27,7 +27,7 @@
             новые настройки действуют со следующего прикладывания. Время — по Омску.
         </p>
 
-        <div class="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
+        <div class="grid gap-4 lg:grid-cols-3">
             @foreach ($cards as $card)
                 @php($s = $stats[$card->id])
                 <section class="rounded-2xl border-2 {{ $card->is_active ? 'border-slate-200' : 'border-rose-200 bg-rose-50/40' }} bg-white p-5 shadow-sm space-y-4">
