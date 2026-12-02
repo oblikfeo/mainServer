@@ -19,7 +19,7 @@ class NfcCardsController extends Controller
 
     public function index(Request $request): View
     {
-        $cards = NfcCard::query()->orderBy('holder')->get(); // порядок по слову пользователя: Артем, Илья, Максим, Партнер
+        $cards = NfcCard::query()->orderBy('position')->orderBy('id')->get(); // порядок задаёт пользователь (поле position)
         $filter = (int) $request->query('card', 0);
 
         $users = User::query()->whereNotNull('nfc_card_id')->orderByDesc('id')

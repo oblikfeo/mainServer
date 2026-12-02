@@ -26,9 +26,9 @@ class NfcCardTest extends TestCase
         return NfcCard::query()->where('holder', $holder)->firstOrFail();
     }
 
-    public function test_four_cards_1_day_1_device(): void
+    public function test_five_cards_1_day_1_device_in_user_order(): void
     {
-        $this->assertSame(['Максим', 'Партнер', 'Артем', 'Илья'], NfcCard::query()->orderBy('id')->pluck('holder')->all());
+        $this->assertSame(['Артем', 'Илья', 'Максим', 'Партнер', 'Reset'], NfcCard::query()->orderBy('position')->pluck('holder')->all());
         $this->assertSame('XLAhAe0NSKB9UuFhE0gqI41f', $this->card('Илья')->token);
         foreach (NfcCard::all() as $c) {
             $this->assertSame(1, $c->trial_days);
@@ -112,7 +112,7 @@ class NfcCardTest extends TestCase
         $this->get(route('admin.nfc'))->assertRedirect();
 
         $page = $this->withSession(['admin_auth' => true])->get(route('admin.nfc'))->assertOk();
-        $page->assertSee('Максим')->assertSeeInOrder(['Артем', 'Илья', 'Максим', 'Партнер'])->assertSee('990 ₽')->assertSee('50%')->assertSee($card->url());
+        $page->assertSee('Максим')->assertSeeInOrder(['Артем', 'Илья', 'Максим', 'Партнер', 'Reset'])->assertSee('990 ₽')->assertSee('50%')->assertSee($card->url());
 
         $this->withSession(['admin_auth' => true])->post(route('admin.nfc.update', $card), [
             'trial_days' => 7, 'trial_devices' => 4, 'is_active' => '0',
