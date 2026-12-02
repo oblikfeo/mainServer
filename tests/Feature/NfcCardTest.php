@@ -112,7 +112,7 @@ class NfcCardTest extends TestCase
         $this->get(route('admin.nfc'))->assertRedirect();
 
         $page = $this->withSession(['admin_auth' => true])->get(route('admin.nfc'))->assertOk();
-        $page->assertSee('Максим')->assertSee('Партнер')->assertSee('Артем')->assertSee('Илья')->assertSee('990 ₽')->assertSee('50%')->assertSee($card->url());
+        $page->assertSee('Максим')->assertSeeInOrder(['Артем', 'Илья', 'Максим', 'Партнер'])->assertSee('990 ₽')->assertSee('50%')->assertSee($card->url());
 
         $this->withSession(['admin_auth' => true])->post(route('admin.nfc.update', $card), [
             'trial_days' => 7, 'trial_devices' => 4, 'is_active' => '0',
