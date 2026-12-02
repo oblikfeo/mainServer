@@ -40,7 +40,7 @@ class NfcCardTest extends TestCase
     public function test_page_shows_loader_and_does_not_create_account(): void
     {
         $card = $this->card();
-        $this->get('/nfc/'.$card->token)->assertOk()->assertSee('Создаём ваш доступ')->assertSee('Добавить в Happ');
+        $this->get('/nfc/'.$card->token)->assertOk()->assertSee('Магия вершится')->assertSee('Добавить в Happ');
         $this->assertSame(0, User::query()->count());
         $this->get('/nfc/wrongtoken123')->assertNotFound();
     }
