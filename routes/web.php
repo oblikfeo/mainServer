@@ -113,6 +113,15 @@ Route::get('/buy/done/{claimToken}', [QuickCheckoutController::class, 'done'])
 Route::post('/payments/wata/webhook', WataWebhookController::class)->name('payments.wata.webhook');
 Route::post('/payments/platega/webhook', PlategaWebhookController::class)->name('payments.platega.webhook');
 
+// NFC-карты администраторов: лоадер → POST создаёт пустой аккаунт с пробным доступом.
+Route::get('/nfc/{token}', [\App\Http\Controllers\NfcCardController::class, 'show'])
+    ->where('token', '[A-Za-z0-9]{8,64}')
+    ->name('nfc.show');
+Route::post('/nfc/{token}/claim', [\App\Http\Controllers\NfcCardController::class, 'claim'])
+    ->where('token', '[A-Za-z0-9]{8,64}')
+    ->middleware('throttle:30,1')
+    ->name('nfc.claim');
+
 Route::get('/sub/{token}', [SubscriptionFeedController::class, 'show'])
     ->name('subscription.feed');
 
@@ -236,6 +245,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/subscription/routing', [SubscriptionSettingsController::class, 'editRouting'])->name('subscription.routing');
         Route::post('/subscription/routing', [SubscriptionSettingsController::class, 'updateRouting'])->name('subscription.routing.update');
         Route::get('/subscription/announce', [SubscriptionSettingsController::class, 'editAnnounce'])->name('subscription.announce');
+        Route::get('/nfc', [\App\Http\Controllers\Admin\NfcCardsController::class, 'index'])->name('nfc');
+        Route::post('/nfc/{card}', [\App\Http\Controllers\Admin\NfcCardsController::class, 'update'])->name('nfc.update');
         Route::get('/payment-providers', [PaymentProvidersController::class, 'edit'])->name('payment_providers');
         Route::post('/payment-providers', [PaymentProvidersController::class, 'update'])->name('payment_providers.update');
         Route::post('/subscription/announce', [SubscriptionSettingsController::class, 'updateAnnounce'])->name('subscription.announce.update');

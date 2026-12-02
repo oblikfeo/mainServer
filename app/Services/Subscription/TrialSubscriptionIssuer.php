@@ -65,6 +65,16 @@ final class TrialSubscriptionIssuer
     }
 
     /**
+     * NFC-карта администратора: дни и устройства — из настроек карты.
+     *
+     * @throws XuiPanelException
+     */
+    public function issueFromNfc(User $user, int $days, int $devices): CreatedSubscriptionResult
+    {
+        return $this->issueWithHours($user, max(1, $days) * 24, null, max(1, $devices));
+    }
+
+    /**
      * @throws XuiPanelException
      */
     private function issueWithHours(User $user, int $hours, ?string $promoCode = null, ?int $devices = null): CreatedSubscriptionResult

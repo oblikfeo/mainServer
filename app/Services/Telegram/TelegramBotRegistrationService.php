@@ -17,9 +17,11 @@ final class TelegramBotRegistrationService
         return 'tg_'.$telegramUserId.'@telegram.nadezhda.local';
     }
 
+    /** Служебная почта аккаунта без настоящего email: Telegram-аккаунт или аккаунт с NFC-карты. */
     public static function isPlaceholderTelegramEmail(string $email): bool
     {
-        return str_ends_with(strtolower(trim($email)), '@telegram.nadezhda.local');
+        return str_ends_with(strtolower(trim($email)), '@telegram.nadezhda.local')
+            || \App\Services\Nfc\NfcCardClaim::isPlaceholderEmail($email);
     }
 
     /**

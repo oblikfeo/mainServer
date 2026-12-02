@@ -53,6 +53,6 @@ class SupportChat extends Model
         }
         $email = (string) $this->user?->email;
 
-        return $email !== '' && ! str_ends_with($email, '@telegram.nadezhda.local') ? $email : null;
+        return $email !== '' && ! \App\Services\Telegram\TelegramBotRegistrationService::isPlaceholderTelegramEmail($email) ? $email : null;
     }
 }
