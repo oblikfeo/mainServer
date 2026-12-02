@@ -26,12 +26,12 @@ class NfcCardTest extends TestCase
         return NfcCard::query()->where('holder', $holder)->firstOrFail();
     }
 
-    public function test_migration_seeds_three_cards_2_days_2_devices(): void
+    public function test_cards_maxim_and_partner_1_day_1_device(): void
     {
-        $this->assertSame(['Максим', 'Артем', 'Илья'], NfcCard::query()->orderBy('id')->pluck('holder')->all());
+        $this->assertSame(['Максим', 'Партнер'], NfcCard::query()->orderBy('id')->pluck('holder')->all());
         foreach (NfcCard::all() as $c) {
-            $this->assertSame(2, $c->trial_days);
-            $this->assertSame(2, $c->trial_devices);
+            $this->assertSame(1, $c->trial_days);
+            $this->assertSame(1, $c->trial_devices);
             $this->assertTrue($c->is_active);
             $this->assertStringContainsString('/nfc/'.$c->token, $c->url());
         }
@@ -50,7 +50,7 @@ class NfcCardTest extends TestCase
         $card = $this->card();
 
         $r = $this->postJson('/nfc/'.$card->token.'/claim')->assertOk()
-            ->assertJsonPath('ok', true)->assertJsonPath('days', 2)->assertJsonPath('devices', 2);
+            ->assertJsonPath('ok', true)->assertJsonPath('days', 1)->assertJsonPath('devices', 1);
 
         $user = User::query()->sole();
         $this->assertSame($card->id, (int) $user->nfc_card_id);
@@ -61,9 +61,9 @@ class NfcCardTest extends TestCase
         $sub = AccountSubscription::forUser($user);
         $this->assertNotNull($sub);
         $this->assertTrue((bool) $sub->is_trial);
-        $this->assertSame(2, $sub->deviceLimit());
+        $this->assertSame(1, $sub->deviceLimit());
         $hours = now()->diffInHours($sub->expiresAt());
-        $this->assertTrue($hours > 47 && $hours <= 48, "срок $hours ч");
+        $this->assertTrue($hours > 23 && $hours <= 24, "срок $hours ч");
 
         $this->assertSame($sub->shareableSubUrl(), $r->json('subscription_url'));
         $this->assertSame('happ://add/'.$sub->shareableSubUrl(), $r->json('happ_url'));
@@ -73,7 +73,7 @@ class NfcCardTest extends TestCase
 
     public function test_each_tap_is_new_account_and_settings_apply(): void
     {
-        $card = $this->card('Илья');
+        $card = $this->card('Партнер');
         $card->forceFill(['trial_days' => 5, 'trial_devices' => 3])->save();
 
         $this->postJson('/nfc/'.$card->token.'/claim')->assertOk()->assertJsonPath('days', 5)->assertJsonPath('devices', 3);
@@ -87,7 +87,7 @@ class NfcCardTest extends TestCase
 
     public function test_disabled_card_gives_nothing(): void
     {
-        $card = $this->card('Артем');
+        $card = $this->card('Партнер');
         $card->forceFill(['is_active' => false])->save();
 
         $this->get('/nfc/'.$card->token)->assertOk()->assertSee('Карта не активна');
@@ -111,7 +111,7 @@ class NfcCardTest extends TestCase
         $this->get(route('admin.nfc'))->assertRedirect();
 
         $page = $this->withSession(['admin_auth' => true])->get(route('admin.nfc'))->assertOk();
-        $page->assertSee('Максим')->assertSee('Артем')->assertSee('Илья')->assertSee('990 ₽')->assertSee('50%')->assertSee($card->url());
+        $page->assertSee('Максим')->assertSee('Партнер')->assertDontSee('Илья')->assertSee('990 ₽')->assertSee('50%')->assertSee($card->url());
 
         $this->withSession(['admin_auth' => true])->post(route('admin.nfc.update', $card), [
             'trial_days' => 7, 'trial_devices' => 4, 'is_active' => '0',
