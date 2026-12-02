@@ -26,9 +26,10 @@ class NfcCardTest extends TestCase
         return NfcCard::query()->where('holder', $holder)->firstOrFail();
     }
 
-    public function test_cards_maxim_and_partner_1_day_1_device(): void
+    public function test_four_cards_1_day_1_device(): void
     {
-        $this->assertSame(['Максим', 'Партнер'], NfcCard::query()->orderBy('id')->pluck('holder')->all());
+        $this->assertSame(['Максим', 'Партнер', 'Артем', 'Илья'], NfcCard::query()->orderBy('id')->pluck('holder')->all());
+        $this->assertSame('XLAhAe0NSKB9UuFhE0gqI41f', $this->card('Илья')->token);
         foreach (NfcCard::all() as $c) {
             $this->assertSame(1, $c->trial_days);
             $this->assertSame(1, $c->trial_devices);
@@ -73,7 +74,7 @@ class NfcCardTest extends TestCase
 
     public function test_each_tap_is_new_account_and_settings_apply(): void
     {
-        $card = $this->card('Партнер');
+        $card = $this->card('Илья');
         $card->forceFill(['trial_days' => 5, 'trial_devices' => 3])->save();
 
         $this->postJson('/nfc/'.$card->token.'/claim')->assertOk()->assertJsonPath('days', 5)->assertJsonPath('devices', 3);
@@ -87,7 +88,7 @@ class NfcCardTest extends TestCase
 
     public function test_disabled_card_gives_nothing(): void
     {
-        $card = $this->card('Партнер');
+        $card = $this->card('Артем');
         $card->forceFill(['is_active' => false])->save();
 
         $this->get('/nfc/'.$card->token)->assertOk()->assertSee('Карта не активна');
@@ -111,7 +112,7 @@ class NfcCardTest extends TestCase
         $this->get(route('admin.nfc'))->assertRedirect();
 
         $page = $this->withSession(['admin_auth' => true])->get(route('admin.nfc'))->assertOk();
-        $page->assertSee('Максим')->assertSee('Партнер')->assertDontSee('Илья')->assertSee('990 ₽')->assertSee('50%')->assertSee($card->url());
+        $page->assertSee('Максим')->assertSee('Партнер')->assertSee('Артем')->assertSee('Илья')->assertSee('990 ₽')->assertSee('50%')->assertSee($card->url());
 
         $this->withSession(['admin_auth' => true])->post(route('admin.nfc.update', $card), [
             'trial_days' => 7, 'trial_devices' => 4, 'is_active' => '0',
