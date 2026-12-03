@@ -16,7 +16,7 @@ $savePng = (string) ($argv[2] ?? '');
 // то есть так, как сервер видят сайты.
 $operators = [
     203380 => 'AlphaVPS', 215439 => 'Play2Go', 63473 => 'HostHatch', 57043 => 'Hostkey',
-    200350 => 'Яндекс Облако', 24940 => 'Hetzner', 16276 => 'OVH', 14061 => 'DigitalOcean',
+    200350 => 'Яндекс Облако', 214822 => 'RuVDS', 24940 => 'Hetzner', 16276 => 'OVH', 14061 => 'DigitalOcean',
     20473 => 'Vultr', 51167 => 'Contabo', 9009 => 'M247', 62240 => 'Clouvider', 60068 => 'Datacamp',
 ];
 $countries = [

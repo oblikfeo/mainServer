@@ -314,6 +314,14 @@ return [
             static fn (int $i): string => trim((string) env('SUB_AUTO_EXTRA_'.$i, '')),
             range(1, 4),
         ))),
+        /**
+         * Адреса узлов из extra (через запятую), где ВЕСЬ трафик идёт в узел, без списка «напрямую»:
+         * «🇷🇺 Интернет РФ» (с 03.12.2026) — человеку за границей российские сайты нужны именно с российского IP.
+         */
+        'full_tunnel_hosts' => array_values(array_filter(array_map(
+            static fn (string $h): string => strtolower(trim($h)),
+            explode(',', (string) env('SUB_AUTO_FULL_TUNNEL_HOSTS', '')),
+        ))),
     ],
 
     /** Непустое значение фиксирует meta.serverDescription в JSON-подписке (перекрывает авто-сборку по узлам). */

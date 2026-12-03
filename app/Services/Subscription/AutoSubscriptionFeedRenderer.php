@@ -201,9 +201,14 @@ final class AutoSubscriptionFeedRenderer
             static fn (array $r): bool => ($r['outboundTag'] ?? '') === 'direct' || ($r['outboundTag'] ?? '') === 'block',
         ));
 
+        $blockRules = array_values(array_filter($directRules, static fn (array $r): bool => ($r['outboundTag'] ?? '') === 'block'));
+        $fullTunnelHosts = (array) config('xui.sub_auto.full_tunnel_hosts', []);
+
         $docs = [];
         foreach ($uris as $i => $uri) {
-            $doc = self::singleNodeDoc($base, $directRules, (string) $uri, 'Узел '.($i + 1));
+            $host = strtolower((string) parse_url((string) $uri, PHP_URL_HOST));
+            $rules = $host !== '' && in_array($host, $fullTunnelHosts, true) ? $blockRules : $directRules;
+            $doc = self::singleNodeDoc($base, $rules, (string) $uri, 'Узел '.($i + 1));
             if ($doc === null) {
                 Log::warning('subscription.auto.extra_convert_failed', ['uri_head' => substr((string) $uri, 0, 40)]);
 
