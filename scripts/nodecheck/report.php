@@ -118,7 +118,7 @@ $sum = "Работают $alive из $total";
 $box = imagettfbbox(20, 0, $bold, $sum);
 $text($W - $pad - ($box[2] - $box[0]), 66, $sum, 20, $alive === $total ? 'green' : 'red', true);
 
-$cols = [$pad + 44, 520, 840, 1000, 1150, 1340]; // Узел | IP | Скорость | YouTube | Сейчас качают | За сутки
+$cols = [$pad + 44, 520, 840, 1000, 1165, 1355]; // Узел | IP | Скорость | YouTube | Сейчас качают | За сутки
 $y = 140;
 $table = function (array $list) use (&$y, $im, $c, $W, $pad, $rowH, $headH, $cols, $text) {
     imagefilledrectangle($im, $pad, $y, $W - $pad, $y + $headH, $c['head']);
