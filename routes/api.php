@@ -33,6 +33,11 @@ Route::middleware(['telegram.link.internal', 'throttle:10,1'])
     ->post('/internal/telegram/bot/nodecheck', [\App\Http\Controllers\Api\TelegramBotNodecheckController::class, 'request'])
     ->name('api.telegram.bot.nodecheck');
 
+// Счётчики трафика серверов подписки (раз в минуту с каждого сервера, свой токен NODE_TRAFFIC_TOKEN)
+Route::middleware(['throttle:60,1'])
+    ->post('/internal/node-traffic', [\App\Http\Controllers\Api\NodeTrafficController::class, 'store'])
+    ->name('api.node_traffic');
+
 Route::middleware(['telegram.link.internal', 'throttle:120,1'])
     ->post('/internal/telegram/start/utm', [TelegramStartUtmController::class, 'store'])
     ->name('api.telegram.start.utm');

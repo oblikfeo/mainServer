@@ -52,8 +52,28 @@ $label = function (string $ip, string $host) use ($operators, $countries): strin
 };
 
 $rows = ['main' => [], 'hidden' => []];
+// Трафик сервера (счётчик сетевой карты, сервер сам присылает раз в минуту) — на момент НАЧАЛА проверки,
+// чтобы наш же тест скорости не попал в «сейчас качают». Сервер ищем по адресу из ссылки, у анти-глушилок — по выходному IP.
+$startTs = (int) trim((string) @file_get_contents("$dir/start.txt"));
+$at = $startTs > 0 ? Carbon\Carbon::createFromTimestamp($startTs) : now();
+$num = fn (float $v, int $dec) => str_replace('.', ',', sprintf("%.{$dec}f", $v));
+$traffic = function (string $host, string $exitIp) use ($at, $num): array {
+    $srv = filter_var($host, FILTER_VALIDATE_IP) ? $host : $exitIp;
+    if ($srv === '') {
+        return ['—', '—'];
+    }
+    $now = App\Services\Nodes\NodeTrafficStats::nowMbit($srv, $at);
+    $day = App\Services\Nodes\NodeTrafficStats::dayGb($srv, $at);
+
+    return [
+        $now === null ? '—' : ($now >= 10 ? $num($now, 0) : $num($now, 1)).' Мбит/с',
+        $day === null ? '—' : ($day >= 100 ? $num($day, 0) : $num($day, 1)).' ГБ',
+    ];
+};
+
 foreach (file("$dir/results.tsv", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
     [$name, $title, $hp, $tcp, $loss, $ip, $mbit, $ytc, $ytt] = array_pad(explode("\t", $line), 9, '');
+    [$trNow, $trDay] = $traffic(explode(':', $hp)[0], $ip);
     $ok = $ip !== '';
     $slow = $ok && ((is_numeric($mbit) && (int) $mbit < 10) || $ytc !== '200' || (float) $ytt > 3);
     $rows[str_starts_with($name, 'HIDDEN-') ? 'hidden' : 'main'][] = [
@@ -65,6 +85,8 @@ foreach (file("$dir/results.tsv", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES)
         'ip' => $ip,
         'speed' => is_numeric($mbit) ? $mbit.' Мбит/с' : '—',
         'yt' => ! $ok ? '—' : ($ytc === '200' ? str_replace('.', ',', sprintf('%.1f', (float) $ytt)).' с' : 'ошибка '.$ytc),
+        'now' => $trNow,
+        'day' => $trDay,
     ];
 }
 [$svc, $disk, $mem, $site] = array_pad(explode("\t", trim((string) @file_get_contents("$dir/hub.tsv"))), 4, '?');
@@ -72,7 +94,7 @@ foreach (file("$dir/results.tsv", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES)
 // ---------- рисуем ----------
 $font = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf';
 $bold = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf';
-$W = 1200; $pad = 40; $rowH = 58; $headH = 50; $secH = 70;
+$W = 1520; $pad = 40; $rowH = 58; $headH = 50; $secH = 70;
 $H = 150 + $headH + count($rows['main']) * $rowH
     + ($rows['hidden'] ? $secH + $headH + count($rows['hidden']) * $rowH : 0) + 80;
 
@@ -96,11 +118,11 @@ $sum = "Работают $alive из $total";
 $box = imagettfbbox(20, 0, $bold, $sum);
 $text($W - $pad - ($box[2] - $box[0]), 66, $sum, 20, $alive === $total ? 'green' : 'red', true);
 
-$cols = [$pad + 44, 520, 850, 1040]; // Узел | IP | Скорость | YouTube
+$cols = [$pad + 44, 520, 840, 1000, 1150, 1340]; // Узел | IP | Скорость | YouTube | Сейчас качают | За сутки
 $y = 140;
 $table = function (array $list) use (&$y, $im, $c, $W, $pad, $rowH, $headH, $cols, $text) {
     imagefilledrectangle($im, $pad, $y, $W - $pad, $y + $headH, $c['head']);
-    foreach (['Сервер', 'IP', 'Скорость', 'YouTube'] as $i => $h) {
+    foreach (['Сервер', 'IP', 'Скорость', 'YouTube', 'Сейчас качают', 'За сутки'] as $i => $h) {
         $text($cols[$i], $y + 33, $h, 15, 'muted', true);
     }
     $y += $headH;
@@ -124,6 +146,8 @@ $table = function (array $list) use (&$y, $im, $c, $W, $pad, $rowH, $headH, $col
         }
         $text($cols[2], $mid, $r['speed'], 17, $r['ok'] && $r['slow'] && (int) $r['speed'] < 10 ? 'amber' : 'ink');
         $text($cols[3], $mid, $r['yt'], 17);
+        $text($cols[4], $mid, $r['now'], 17);
+        $text($cols[5], $mid, $r['day'], 17);
         $y += $rowH;
     }
 };

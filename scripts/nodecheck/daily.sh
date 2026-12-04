@@ -12,6 +12,7 @@ HUB=/var/www/vpn-hub
 S=$HUB/scripts/nodecheck
 W=$(mktemp -d /tmp/nodedaily.XXXXXX)
 chmod 777 "$W"
+date +%s > "$W/start.txt"   # момент начала: «сейчас качают» берём до нашего теста скорости
 cleanup() { [ -n "${XP:-}" ] && kill "$XP" 2>/dev/null; sudo rm -rf "$W"; }
 trap cleanup EXIT
 
