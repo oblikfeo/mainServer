@@ -68,23 +68,29 @@ $traffic = function (string $host, string $exitIp) use ($at, $num): array {
     return [
         $now === null ? '—' : ($now >= 10 ? $num($now, 0) : $num($now, 1)).' Мбит/с',
         $day === null ? '—' : ($day >= 100 ? $num($day, 0) : $num($day, 1)).' ГБ',
+        // клиенты реально качают через сервер (счётчик с самого сервера): сейчас ≥ 1 Мбит/с или за сутки ≥ 1 ГБ
+        ($now !== null && $now >= 1) || ($day !== null && $day >= 1),
     ];
 };
 
 foreach (file("$dir/results.tsv", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
     [$name, $title, $hp, $tcp, $loss, $ip, $mbit, $ytc, $ytt] = array_pad(explode("\t", $line), 9, '');
-    [$trNow, $trDay] = $traffic(explode(':', $hp)[0], $ip);
-    $ok = $ip !== '';
-    $slow = $ok && ((is_numeric($mbit) && (int) $mbit < 10) || $ytc !== '200' || (float) $ytt > 3);
+    [$trNow, $trDay, $busy] = $traffic(explode(':', $hp)[0], $ip);
+    // Хаб (дата-центр РФ) до сервера не достал, но клиенты через него качают → сервер работает,
+    // просто закрыт для проверки из дата-центров РФ (так с 217.217.x с 12.2026). Красным не красим.
+    $viaClients = $ip === '' && $busy;
+    $ok = $ip !== '' || $viaClients;
+    $slow = $ip !== '' && ((is_numeric($mbit) && (int) $mbit < 10) || $ytc !== '200' || (float) $ytt > 3);
     $rows[str_starts_with($name, 'HIDDEN-') ? 'hidden' : 'main'][] = [
         'title' => $label($ip, explode(':', $hp)[0]),
         'cdn' => str_starts_with($name, 'lte'),
         'host' => explode(':', $hp)[0],
         'ok' => $ok,
+        'clients' => $viaClients,
         'slow' => $slow,
         'ip' => $ip,
         'speed' => is_numeric($mbit) ? $mbit.' Мбит/с' : '—',
-        'yt' => ! $ok ? '—' : ($ytc === '200' ? str_replace('.', ',', sprintf('%.1f', (float) $ytt)).' с' : 'ошибка '.$ytc),
+        'yt' => $ip === '' ? '—' : ($ytc === '200' ? str_replace('.', ',', sprintf('%.1f', (float) $ytt)).' с' : 'ошибка '.$ytc),
         'now' => $trNow,
         'day' => $trDay,
     ];
@@ -138,14 +144,19 @@ $table = function (array $list) use (&$y, $im, $c, $W, $pad, $rowH, $headH, $col
             $bb = imagettfbbox(17, 0, '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', $r['title']);
             $text($cols[0] + ($bb[2] - $bb[0]) + 10, $mid, 'через CDN', 13, 'muted');
         }
-        if ($r['ok']) {
+        if ($r['clients']) {
+            $text($cols[1], $mid, $r['host'], 17);
+            $text($cols[2], $mid, 'из ДЦ РФ закрыт, клиенты качают', 13, 'muted');
+        } elseif ($r['ok']) {
             $text($cols[1], $mid, $r['ip'], 17);
         } else {
             $text($cols[1], $mid, 'нет ответа', 17, 'red', true);
             $text($cols[1] + 140, $mid, $r['host'], 13, 'muted');
         }
-        $text($cols[2], $mid, $r['speed'], 17, $r['ok'] && $r['slow'] && (int) $r['speed'] < 10 ? 'amber' : 'ink');
-        $text($cols[3], $mid, $r['yt'], 17);
+        if (! $r['clients']) {
+            $text($cols[2], $mid, $r['speed'], 17, $r['ok'] && $r['slow'] && (int) $r['speed'] < 10 ? 'amber' : 'ink');
+            $text($cols[3], $mid, $r['yt'], 17);
+        }
         $text($cols[4], $mid, $r['now'], 17);
         $text($cols[5], $mid, $r['day'], 17);
         $y += $rowH;
